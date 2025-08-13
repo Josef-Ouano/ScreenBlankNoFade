@@ -30,6 +30,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const LOCKDOWN_SCHEMA = 'org.gnome.desktop.lockdown';
 const DISABLE_LOCK_KEY = 'disable-lock-screen';
 
+const SCREENSAVER_SCHEMA = 'org.gnome.desktop.screensaver'
+const SCREEN_OFF_ON_LEAVE_KEY = 'screen-off-on-leave-enabled'
+
 const FADE_TIME_DISABLE = 0
 
 class ScreenBlankNoFade {
@@ -40,6 +43,9 @@ class ScreenBlankNoFade {
         
         this._lockSettings = new Gio.Settings({schema_id: LOCKDOWN_SCHEMA});
         this._lockSettings.connect(`changed::${DISABLE_LOCK_KEY}`, this._syncInhibitor.bind(this));
+
+        this._screenSaverSettings = new Gio.Settings({schema_id: SCREENSAVER_SCHEMA});
+        this._screenSaverSettings.connect(`changed::${SCREEN_OFF_ON_LEAVE_KEY}`, this._syncInhibitor.bind(this));
 
         this._cursorTracker = Meta.CursorTracker.get_for_display(global.display);
         this.enabled = false;
@@ -64,10 +70,18 @@ function _activateFade(lightbox, time) {
     Main.uiGroup.set_child_above_sibling(lightbox, null);
 
     //Screen-Off-On-Leave - Disable Screen Blank Fade
-    this.disablelockscreen = this._lockSettings.get_boolean(DISABLE_LOCK_KEY);
-    if(this.disablelockscreen)
+    this.screenoffonleave = this._screenSaverSettings.get_boolean(SCREEN_OFF_ON_LEAVE_KEY);
+    if(this.screenoffonleave)
     {
-        lightbox.lightOn(FADE_TIME_DISABLE);
+        this.disablelockscreen = this._lockSettings.get_boolean(DISABLE_LOCK_KEY);
+        if(this.disablelockscreen)
+        {
+            lightbox.lightOn(FADE_TIME_DISABLE);
+        }
+        else
+        {
+            lightbox.lightOn(time);
+        }
     }
     else
     {
@@ -95,18 +109,30 @@ function activate(animate) {
         }
 
         //Screen-Off-On-Leave - Disable Screen Blank Fade
-        this.disablelockscreen = this._lockSettings.get_boolean(DISABLE_LOCK_KEY);
-        if(!this.disablelockscreen )
+        this.screenoffonleaveenabled = this._lockSettings.get_boolean(SCREEN_OFF_ON_LEAVE_KEY);
+        if(this.screenoffonleaveenabled)
+        {
+            this.disablelockscreen = this._lockSettings.get_boolean(DISABLE_LOCK_KEY);
+            if(!this.disablelockscreen )
+            {
+                this._resetLockScreen({
+                    animateLockScreen: animate,
+                    fadeToBlack: true,
+                });
+            }
+
+            //Reset DISABLE_LOCK_KEY
+            if(this.disablelockscreen)
+            {
+                this._lockSettings.set_boolean(DISABLE_LOCK_KEY, false);
+            }
+        }
+        else
         {
             this._resetLockScreen({
                 animateLockScreen: animate,
                 fadeToBlack: true,
             });
-        }
-
-        if(this.disablelockscreen)
-        {
-            this._lockSettings.set_boolean(DISABLE_LOCK_KEY, false);
         }
 
         // On wayland, a crash brings down the entire session, so we don't
