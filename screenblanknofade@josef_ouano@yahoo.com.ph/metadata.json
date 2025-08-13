@@ -1,0 +1,9 @@
+{
+  "gettext-domain": "gnome-shell-extensions",
+  "name": "Screen Blank - No Fade",
+  "description": "No fading when during screen blank",
+  "uuid": "josef_ouano@yahoo.com.ph",
+  "shell-version": [
+    "46"
+  ]
+}
